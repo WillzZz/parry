@@ -239,6 +239,17 @@ impl Bvh {
             return;
         }
 
+        // Single-leaf tree state: by convention `self.nodes[0].right` is zeroed
+        // (see `BvhNodeWide` doc and `assert_well_formed`'s special case). There's
+        // nothing meaningful to optimize, and the pseudo-leaf BFS would otherwise
+        // mistakenly treat the zeroed right child as an internal pseudo-leaf with
+        // `children = 0`, producing a self-loop at the root after `rebuild_range_binned`.
+        // Note: `self.nodes.len()` is NOT a reliable proxy here - `remove` does not
+        // shrink the nodes vector when the tree collapses to a single leaf.
+        if self.nodes[0].right.leaf_count() == 0 {
+            return;
+        }
+
         workspace.rebuild_leaves.clear();
         self.optimization.rebuild_frame_index =
             self.optimization.rebuild_frame_index.overflowing_add(1).0;
@@ -349,7 +360,11 @@ impl Bvh {
         workspace: &mut BvhWorkspace,
         target_count: usize,
     ) {
-        if self.nodes.len() < 2 {
+        // `self.nodes.len() < 2` is NOT equivalent to "single-leaf tree" - `remove`
+        // can leave orphan nodes in the vector. Use the canonical single-leaf marker
+        // (root's right child zeroed) to avoid pushing the zeroed sentinel into
+        // `rebuild_leaves`, which would later be written back as a self-loop.
+        if self.nodes.len() < 2 || self.nodes[0].right.leaf_count() == 0 {
             return;
         }
 
@@ -389,7 +404,11 @@ impl Bvh {
         workspace: &mut BvhWorkspace,
         target_count: usize,
     ) {
-        if self.nodes.len() < 2 {
+        // `self.nodes.len() < 2` is NOT equivalent to "single-leaf tree" - `remove`
+        // can leave orphan nodes in the vector. Use the canonical single-leaf marker
+        // (root's right child zeroed) to avoid pushing the zeroed sentinel into
+        // `rebuild_leaves`, which would later be written back as a self-loop.
+        if self.nodes.len() < 2 || self.nodes[0].right.leaf_count() == 0 {
             return;
         }
 
